@@ -210,11 +210,17 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
 .linkbox { display: flex; gap: 8px; margin-bottom: 14px; }
 .linkbox input { flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 8px 10px; border: 2px solid var(--pen); background: #fff; color: var(--ink); }
 .linkbox button { font-family: "Black Han Sans", sans-serif; font-size: 18px; padding: 0 16px; border: none; background: var(--red); color: #fff; cursor: pointer; }
-.instagram-open { display: block; text-align: center; text-decoration: none; margin: 0 0 12px; }
+.instagram-open { display: block; text-align: center; text-decoration: none; }
 .instagram-open[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
-.share-actions { display: grid; gap: 10px; margin: 16px 0 4px; }
+.share-actions { display: grid; gap: 10px; }
 .share-actions .btn { font-size: 19px; }
-.share-actions .fine { margin: 0 0 5px; }
+.share-actions .fine { margin: 0; }
+.preview-share {
+  display: block; width: 100%; margin-top: 28px; padding: 10px 12px;
+  border: 2px solid var(--rule); border-radius: 8px; background: transparent;
+  color: var(--pen); font: 700 17px "Gaegu", "Apple SD Gothic Neo", sans-serif;
+  cursor: pointer;
+}
 .card-sheet { max-height: 100vh; max-height: 100dvh; overflow-y: auto; }
 .card-preview { display: grid; place-items: center; min-height: min(52vh, 480px); margin: 0 0 14px; }
 .card-preview img { display: block; height: min(52vh, 480px); width: auto; -webkit-touch-callout: default; box-shadow: 0 4px 10px rgba(20,30,60,.4); }
@@ -382,13 +388,13 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
       <input type="text" id="shareLink" readonly aria-label="공유 링크">
       <button type="button" id="copyBtn">링크 복사</button>
     </div>
-    <a class="btn ghost instagram-open" id="instagramOpen" href="https://www.instagram.com/" target="_blank" rel="noopener" aria-disabled="true">인스타그램 열기</a>
-    <p class="fine" id="instagramStatus" role="status" hidden></p>
     <div class="share-actions">
+      <a class="btn ghost instagram-open" id="instagramOpen" href="https://www.instagram.com/" target="_blank" rel="noopener" aria-disabled="true">인스타그램 열기</a>
+      <p class="fine" id="instagramStatus" role="status" hidden></p>
       <button type="button" class="btn ghost" id="kakaoShare" disabled>카카오톡 공유하기</button>
       <p class="fine" id="kakaoStatus" role="status" hidden></p>
     </div>
-    <button type="button" class="btn ghost" id="previewShare">친구가 보는 화면 미리보기</button>
+    <button type="button" class="preview-share" id="previewShare">친구가 보는 화면 미리보기</button>
     <p class="fine">친구가 링크를 열려면 공개된 웹 주소에서 공유해 주세요.</p>
     <button type="button" class="link-btn" id="closeSheet" style="width:100%">닫기</button>
   </div>
