@@ -380,16 +380,13 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
     <p>링크를 받은 친구는 내 해를 쓰다듬을 수 있어요. 사진은 링크에 담기지 않아 샘플 얼굴로 보여요.</p>
     <div class="linkbox">
       <input type="text" id="shareLink" readonly aria-label="공유 링크">
-      <button type="button" id="copyBtn">① 링크 복사</button>
+      <button type="button" id="copyBtn">링크 복사</button>
     </div>
-    <a class="btn ghost instagram-open" id="instagramOpen" href="https://www.instagram.com/" target="_blank" rel="noopener" hidden>② 인스타그램 열기</a>
+    <a class="btn ghost instagram-open" id="instagramOpen" href="https://www.instagram.com/" target="_blank" rel="noopener" hidden>인스타그램 열기</a>
     <p class="fine instagram-guide" id="instagramGuide" hidden>인스타에서 스토리를 만들고 스티커 → 링크에 복사한 주소를 붙여넣으세요.</p>
     <div class="share-actions">
-      <button type="button" class="btn" id="storyShare" disabled>인스타 스토리용 이미지 공유</button>
-      <button type="button" class="link-btn" id="storySave" disabled>스토리 이미지 저장하기</button>
       <button type="button" class="btn ghost" id="kakaoShare" disabled>카카오톡 공유하기</button>
-      <p class="fine" id="shareStatus" role="status">얼굴이 담긴 스토리 이미지를 만드는 중이에요.</p>
-      <p class="fine" id="kakaoStatus" role="status">카카오톡 연결을 준비하는 중이에요.</p>
+      <p class="fine" id="kakaoStatus" role="status"></p>
     </div>
     <button type="button" class="btn ghost" id="previewShare">친구가 보는 화면 미리보기</button>
     <p class="fine">친구가 링크를 열려면 공개된 웹 주소에서 공유해 주세요.</p>
@@ -415,7 +412,7 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
   <rect width="100%" height="100%" filter="url(#gr)"/>
 </svg>
 
-<script async id="kakaoSdk" src="https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js" integrity="sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj" crossorigin="anonymous"></script>
+<script src="vendor/kakao-sdk-2.8.5.min.js"></script>
 <script>
 
 (function () {
@@ -811,9 +808,7 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
   /* ========== 공유 ========== */
   var sheetBack = document.getElementById("sheetBack"), linkInput = document.getElementById("shareLink");
   var instagramOpen = document.getElementById("instagramOpen"), instagramGuide = document.getElementById("instagramGuide");
-  var storyShare = document.getElementById("storyShare"), storySave = document.getElementById("storySave");
   var kakaoShare = document.getElementById("kakaoShare"), kakaoStatus = document.getElementById("kakaoStatus");
-  var shareStatus = document.getElementById("shareStatus");
   function shareUrl(who) {
     var p = new URLSearchParams();
     p.set("v", "1"); p.set("n", who.name); p.set("p", who.saju.pillar);
@@ -841,7 +836,6 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
     instagramOpen.hidden = true; instagramGuide.hidden = true;
     if (me) document.getElementById("sheetTitle").textContent = "내 " + me.saju.luck + " 나눠주기";
     sheetBack.classList.add("open");
-    prepareShareCard(me);
   }
   function closeSheet() { sheetBack.classList.remove("open"); }
   document.getElementById("closeSheet").addEventListener("click", closeSheet);
@@ -1020,68 +1014,20 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
     return cv;
   }
 
-  var shareCardBlob = null, shareCardJob = 0;
-  function prepareShareCard(who) {
-    var job = ++shareCardJob;
-    shareCardBlob = null; storyShare.disabled = true; storySave.disabled = true;
-    shareStatus.textContent = "얼굴이 담긴 스토리 이미지를 만드는 중이에요.";
-    loadCardFonts(who.name + who.saju.luck + BOAST[who.saju.luck] + who.saju.pillar + CARD_SITE).then(function () {
-      if (job !== shareCardJob) return;
-      renderCard(who).toBlob(function (blob) {
-        if (job !== shareCardJob) return;
-        if (!blob) { shareStatus.textContent = "이미지를 만들지 못했어요. 공유창을 다시 열어 주세요."; return; }
-        shareCardBlob = blob; storyShare.disabled = false; storySave.disabled = false;
-        shareStatus.textContent = "얼굴이 담긴 이미지예요. 공유 메뉴에서 인스타그램 스토리를 선택하거나 이미지를 저장해 올려 주세요.";
-      }, "image/png");
-    }).catch(function () {
-      if (job === shareCardJob) shareStatus.textContent = "이미지를 만들지 못했어요. 공유창을 다시 열어 주세요.";
-    });
-  }
-
-  function downloadImage(blob, name) {
-    var url = URL.createObjectURL(blob), a = document.createElement("a");
-    a.href = url; a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
-  }
-
-  storyShare.addEventListener("click", function () {
-    if (!shareCardBlob) return;
-    var blob = shareCardBlob;
-    var file = new File([blob], "mySun-story.png", { type: "image/png" });
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file], title: "나의 해" }).catch(function (err) {
-        if (err && err.name === "AbortError") return;
-        downloadImage(blob, "mySun-story.png");
-        toast("이미지를 저장했어요. 인스타 스토리에서 선택해 주세요");
-      });
-    } else {
-      downloadImage(blob, "mySun-story.png");
-      toast("이미지를 저장했어요. 인스타 스토리에서 선택해 주세요");
-    }
-  });
-  storySave.addEventListener("click", function () {
-    if (!shareCardBlob) return;
-    downloadImage(shareCardBlob, "mySun-story.png");
-    toast("스토리 이미지를 저장했어요");
-  });
-
   var KAKAO_JS_KEY = "7bf57287421c6486401ab003dac8f8d7";
-  var kakaoSdk = document.getElementById("kakaoSdk");
   function readyKakao() {
-    if (!window.Kakao || !Kakao.Share) return;
+    if (!window.Kakao || !Kakao.Share) {
+      kakaoStatus.textContent = "카카오톡 연결을 불러오지 못했어요. 링크 복사를 이용해 주세요.";
+      return;
+    }
     try {
       if (!Kakao.isInitialized()) Kakao.init(KAKAO_JS_KEY);
       kakaoShare.disabled = false;
-      kakaoStatus.textContent = "카카오톡 친구 선택 화면으로 연결합니다. 열리지 않으면 앱 도메인 설정을 확인해 주세요.";
+      kakaoStatus.textContent = "카카오톡 친구에게 결과 링크를 보낼 수 있어요.";
     } catch (err) {
       kakaoStatus.textContent = "카카오톡 연결을 준비하지 못했어요. 링크 복사를 이용해 주세요.";
     }
   }
-  kakaoSdk.addEventListener("load", readyKakao);
-  kakaoSdk.addEventListener("error", function () {
-    kakaoStatus.textContent = "카카오톡 연결을 불러오지 못했어요. 링크 복사를 이용해 주세요.";
-  });
   readyKakao();
   kakaoShare.addEventListener("click", function () {
     if (kakaoShare.disabled) return;
