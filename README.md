@@ -7,7 +7,7 @@
 
 | 나의 해 신청서 | 떠오른 나의 해 |
 |:---:|:---:|
-| <img src="docs/images/make.png" width="300" alt="이름, 생일, 얼굴 사진을 넣는 신청서 화면"> | <img width="453" height="842" alt="image" src="https://github.com/user-attachments/assets/41288fca-0a0a-400f-9733-2eb3358ae974" />
+| <img src="docs/images/make.png" width="300" alt="이름, 생일, 얼굴 사진을 넣는 신청서 화면"> | <img src="https://github.com/user-attachments/assets/41288fca-0a0a-400f-9733-2eb3358ae974" width="300" alt="해가 떠오르고 올해의 운이 나오는 화면">  | 
 > |
 
 ## 소개
