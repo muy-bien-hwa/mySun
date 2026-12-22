@@ -23,10 +23,11 @@ html, :root {
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; min-height: 100%; }
-html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); overflow-x: hidden; }
 body {
   font-family: "Gaegu", "Apple SD Gothic Neo", "Malgun Gothic", cursive, sans-serif;
-  font-size: 19px; font-weight: 400; background: #7ea3cf; color: var(--ink); overflow-x: hidden;
+  font-size: 19px; font-weight: 400; background: #7ea3cf; color: var(--ink);
+  overflow-x: hidden; overflow-x: clip;   /* 햇살이 화면 밖으로 나가도 휴대폰에서 페이지가 넓어지지 않게 */
 }
 
 /* ---------- 사진 같은 하늘 ---------- */
@@ -209,6 +210,10 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
 .linkbox { display: flex; gap: 8px; margin-bottom: 14px; }
 .linkbox input { flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 8px 10px; border: 2px solid var(--pen); background: #fff; color: var(--ink); }
 .linkbox button { font-family: "Black Han Sans", sans-serif; font-size: 18px; padding: 0 16px; border: none; background: var(--red); color: #fff; cursor: pointer; }
+.card-sheet { max-height: 100vh; max-height: 100dvh; overflow-y: auto; }
+.card-preview { display: grid; place-items: center; min-height: min(52vh, 480px); margin: 0 0 14px; }
+.card-preview img { display: block; height: min(52vh, 480px); width: auto; -webkit-touch-callout: default; box-shadow: 0 4px 10px rgba(20,30,60,.4); }
+.card-preview span { font-size: 21px; font-weight: 700; color: var(--muted); }
 .toast {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px);
   background: var(--ink); color: #fff; padding: 8px 18px; font-size: 19px; font-weight: 700; opacity: 0;
@@ -375,6 +380,17 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
     <button type="button" class="btn ghost" id="previewShare">친구가 보는 화면 미리보기</button>
     <p class="fine" style="margin-top:12px">프로토타입이라 링크는 아직 저장되지 않아요. 실제 서비스에서는 해마다 고유 주소가 생겨요.</p>
     <button type="button" class="link-btn" id="closeSheet" style="width:100%">닫기</button>
+  </div>
+</div>
+
+<!-- 카드 저장 시트 -->
+<div class="sheet-back" id="cardBack">
+  <div class="sheet card-sheet" role="dialog" aria-modal="true" aria-labelledby="cardTitle">
+    <h3 id="cardTitle">나의 해 카드</h3>
+    <div class="card-preview" id="cardPreview" aria-live="polite"></div>
+    <button type="button" class="btn" id="cardSave" disabled>이미지로 저장</button>
+    <p class="fine">저장이 안 되면 카드 이미지를 길게 눌러 저장해 주세요. 카드에는 이름과 얼굴이 들어가고, 생일은 들어가지 않아요.</p>
+    <button type="button" class="link-btn" id="closeCard" style="width:100%; margin-top:10px">닫기</button>
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -578,6 +594,7 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
       actions.appendChild(makeBtn("돌아가기", "btn ghost", function () { setupSun(me, false); riseAgain(); }));
     } else {
       actions.appendChild(makeBtn("내 " + sj.luck + " 나눠주기", "btn", openSheet));
+      actions.appendChild(makeBtn("카드로 저장하기", "btn ghost", openCard));
       actions.appendChild(makeBtn("다른 해 만들기", "btn ghost", function () { document.body.classList.remove("risen"); resetSky(); show("make"); }));
     }
     document.getElementById("hint").textContent = asVisitor ? who.name + "님의 해를 쓰다듬어 보세요" : "해를 쓰담쓰담 해보세요";
@@ -633,15 +650,15 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
   var RAY_F = rayPts(11, 101, 68, 9, 21), RAY_B = rayPts(11, 110, 70, 10, 53);
   var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  function drawSource(t) {
-    var c = sctx, k = SRC / 200;
-    c.clearRect(0, 0, SRC, SRC);
-    function poly(pts, rot, fillFn, shadow, blur) {
-      c.save(); c.translate(SRC / 2, SRC / 2); c.rotate(rot); c.scale(k, k);
+  /* 해를 그린다. (cx, cy) 중심, k 배율(반지름 약 100 기준), t 광선 회전 시간(초) */
+  function drawSun(c, cx, cy, k, t) {
+    var blur = k * 200 / SRC;
+    function poly(pts, rot, fillFn, shadow, shadowBlur) {
+      c.save(); c.translate(cx, cy); c.rotate(rot); c.scale(k, k);
       c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
       for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
       c.closePath();
-      c.shadowColor = shadow; c.shadowBlur = blur;
+      c.shadowColor = shadow; c.shadowBlur = shadowBlur * blur;
       c.fillStyle = fillFn(); c.fill();
       c.restore();
     }
@@ -650,13 +667,17 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
       var g = c.createRadialGradient(0, 0, 0, 0, 0, 100);
       g.addColorStop(0.5, "#fde98e"); g.addColorStop(1, "#fbdc6a"); return g;
     }, "rgba(251,220,106,.9)", 14);
-    c.save(); c.translate(SRC / 2, SRC / 2); c.scale(k, k);
+    c.save(); c.translate(cx, cy); c.scale(k, k);
     var bg = c.createRadialGradient(0, 0, 0, 0, 0, 62);
     bg.addColorStop(0, "#ffe48a"); bg.addColorStop(0.72, "#ffd860"); bg.addColorStop(1, "rgba(246,198,64,.5)");
     c.shadowBlur = 0; c.fillStyle = bg; c.beginPath(); c.arc(0, 0, 62, 0, Math.PI * 2); c.fill();
     c.restore();
-    var box = SRC / 1.16, off = (SRC - box) / 2;
-    c.drawImage(maskedFace, off + box * 0.19, off + box * 0.19, box * 0.62, box * 0.62);
+    var f = k * 200 / 1.16 * 0.62;                   // 얼굴 한 변의 길이
+    c.drawImage(maskedFace, cx - f / 2, cy - f / 2, f, f);
+  }
+  function drawSource(t) {
+    sctx.clearRect(0, 0, SRC, SRC);
+    drawSun(sctx, SRC / 2, SRC / 2, SRC / 200, t);
   }
 
   /* WebGL: 격자 메쉬를 손가락 쪽으로 당겨서 늘어나게 */
@@ -795,6 +816,196 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
     setupSun(me, true);
     riseAgain();
   });
+
+  /* ========== 카드 이미지 (인스타 스토리 크기) ========== */
+  var CARD_W = 1080, CARD_H = 1920;
+  var CARD_SITE = "muy-bien-hwa.github.io/mySun";
+  var TITLE_FONT = '"Black Han Sans", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+  var HAND_FONT = '"Gaegu", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+
+  /* 카드에 쓸 글자의 글꼴을 미리 받는다. 못 받아도 4초 뒤에는 기본 글꼴로 그린다 */
+  function loadCardFonts(text) {
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    var fonts = Promise.all([document.fonts.load("40px " + TITLE_FONT, text), document.fonts.load("700 40px " + HAND_FONT, text)]);
+    var limit = new Promise(function (ok) { setTimeout(ok, 4000); });
+    return Promise.race([fonts, limit]).catch(function () {});
+  }
+
+  /* parts: [{ t: 글자, hl: 형광펜 여부 }]. 폭을 넘으면 글자를 줄이고, 실제 글자 크기를 돌려준다 */
+  function cardText(c, parts, x, y, size, maxW, o) {
+    var weight = o.weight || "", font = o.font || TITLE_FONT, total = 0, widths;
+    function measure() {
+      c.font = weight + " " + size + "px " + font;
+      widths = parts.map(function (p) { return c.measureText(p.t).width; });
+      total = widths.reduce(function (sum, w) { return sum + w; }, 0);
+    }
+    measure();
+    if (total > maxW) { size = Math.floor(size * maxW / total); measure(); }
+    var left = o.center ? x - total / 2 : x;
+    c.textAlign = "left"; c.textBaseline = "alphabetic";
+    parts.forEach(function (p, i) {
+      if (p.hl) { c.fillStyle = "#ffe45c"; c.fillRect(left - 4, y - size * 0.36, widths[i] + 8, size * 0.46); }
+      c.fillStyle = o.color; c.fillText(p.t, left, y);
+      left += widths[i];
+    });
+    return size;
+  }
+
+  function cardTape(c, x, y, w, h, rot, color) {
+    c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = color;
+    c.fillRect(-w / 2, -h / 2, w, h); c.restore();
+  }
+
+  /* 기울어진 종이를 그리고, 종이 왼쪽 위를 (0, 0)으로 두고 draw를 부른다 */
+  function cardPaper(c, x, y, w, h, rot, color, torn, draw) {
+    c.save(); c.translate(x + w / 2, y + h / 2); c.rotate(rot); c.translate(-w / 2, -h / 2);
+    c.beginPath();
+    if (torn) {
+      var n = 34, k;
+      for (k = 0; k <= n; k++) c.lineTo(k / n * w, Math.random() * 12);
+      for (k = n; k >= 0; k--) c.lineTo(k / n * w, h - Math.random() * 12);
+    } else c.rect(0, 0, w, h);
+    c.closePath();
+    c.save(); c.shadowColor = "rgba(20,30,60,.42)"; c.shadowBlur = 24; c.shadowOffsetY = 12;
+    c.fillStyle = color; c.fill(); c.restore();
+    draw(); c.restore();
+  }
+
+  function cardSky(c, sunX, sunY) {
+    var g = c.createLinearGradient(0, 0, 0, CARD_H), i;
+    g.addColorStop(0, "#4c82c6"); g.addColorStop(0.42, "#86b0dc"); g.addColorStop(0.78, "#c6dbec"); g.addColorStop(1, "#e9eedd");
+    c.fillStyle = g; c.fillRect(0, 0, CARD_W, CARD_H);
+    for (i = 0; i < 70; i++) {                       // 옆으로 흐르는 구름
+      c.save(); c.translate(Math.random() * CARD_W, Math.random() * CARD_H * 0.8);
+      c.scale(180 + Math.random() * 320, 7 + Math.random() * 20);
+      var cl = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+      cl.addColorStop(0, "rgba(255,255,255," + (0.14 + Math.random() * 0.26).toFixed(2) + ")"); cl.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = cl; c.beginPath(); c.arc(0, 0, 1, 0, Math.PI * 2); c.fill(); c.restore();
+    }
+    c.save(); c.translate(sunX, sunY);               // 햇살
+    var beam = c.createRadialGradient(0, 0, 200, 0, 0, 1050);
+    beam.addColorStop(0, "rgba(255,253,230,.6)"); beam.addColorStop(0.5, "rgba(255,255,255,.26)"); beam.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = beam;
+    for (i = 0; i < 40; i++) {
+      var a = i / 40 * Math.PI * 2 + Math.random() * 0.08, half = 0.012 + Math.random() * 0.04;
+      c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 1050, a - half, a + half); c.closePath(); c.fill();
+    }
+    var glow = c.createRadialGradient(0, 0, 0, 0, 0, 640);
+    glow.addColorStop(0, "rgba(255,246,190,.9)"); glow.addColorStop(0.55, "rgba(255,246,190,.4)"); glow.addColorStop(1, "rgba(255,246,190,0)");
+    c.fillStyle = glow; c.beginPath(); c.arc(0, 0, 640, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+
+  function cardFlower(c, x, y, k) {
+    c.save(); c.translate(x, y); c.scale(k, k);
+    c.strokeStyle = "#4d7f2a"; c.lineWidth = 1.6; c.beginPath(); c.moveTo(0, 0); c.lineTo(1, 26); c.stroke();
+    c.fillStyle = "#ffd21f"; c.strokeStyle = "#e0a800"; c.lineWidth = 0.5;
+    for (var i = 0; i < 5; i++) {
+      c.save(); c.rotate(i * Math.PI * 2 / 5);
+      c.beginPath(); c.ellipse(0, -7, 3.6, 6.6, 0, 0, Math.PI * 2); c.fill(); c.stroke(); c.restore();
+    }
+    c.fillStyle = "#d6401e"; c.beginPath(); c.arc(0, 0, 3.4, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+
+  function cardHills(c) {
+    function hill(y0, y1, y2, y3, y4, from, to, blade) {
+      c.save(); c.beginPath(); c.moveTo(-40, y0);
+      c.quadraticCurveTo(210, y1, 500, y2); c.quadraticCurveTo(790, y3, CARD_W + 40, y4);
+      c.lineTo(CARD_W + 40, CARD_H); c.lineTo(-40, CARD_H); c.closePath();
+      var g = c.createLinearGradient(0, y1, 0, CARD_H); g.addColorStop(0, from); g.addColorStop(1, to);
+      c.fillStyle = g; c.fill(); c.clip();
+      c.strokeStyle = blade; c.lineWidth = 2; c.beginPath();
+      for (var i = 0; i < 2600; i++) {               // 풀잎
+        var x = Math.random() * CARD_W, y = y1 + Math.random() * (CARD_H - y1);
+        c.moveTo(x, y); c.lineTo(x + Math.random() * 6 - 3, y - 14 - Math.random() * 18);
+      }
+      c.stroke(); c.restore();
+    }
+    hill(1500, 1400, 1470, 1540, 1430, "#9db98a", "#6f9a45", "rgba(50,90,30,.2)");
+    hill(1650, 1560, 1625, 1690, 1590, "#6c9a3c", "#3f6d25", "rgba(25,60,12,.32)");
+    cardFlower(c, 110, 1745, 4.2); cardFlower(c, 965, 1730, 3.6);
+    cardFlower(c, 270, 1835, 3); cardFlower(c, 800, 1845, 2.6);
+  }
+
+  /* 중요한 내용은 스토리 화면의 버튼에 가리지 않게 위아래 250px 안쪽에 둔다 */
+  function renderCard(who) {
+    var cv = document.createElement("canvas"); cv.width = CARD_W; cv.height = CARD_H;
+    var c = cv.getContext("2d"), sj = who.saju, INK = "#1d2342";
+    cardSky(c, 540, 830);
+    cardHills(c);
+    drawSun(c, 540, 830, 3.7, 1.43);   // 앞뒤 햇살이 겹치지 않는 각도
+
+    cardPaper(c, 110, 262, 860, 250, -0.022, "#fff", false, function () {
+      cardText(c, [{ t: who.name + "해를 만지면" }], 430, 108, 84, 780, { center: true, color: INK });
+      cardText(c, [{ t: sj.luck, hl: true }, { t: "이 따를지어니.." }], 430, 208, 84, 780, { center: true, color: INK });
+      cardTape(c, 430, 0, 200, 50, 0.035, "rgba(255,233,140,.88)");
+    });
+
+    cardPaper(c, 100, 1190, 880, 404, 0.018, "#fffef8", true, function () {
+      cardText(c, [{ t: "2027년 나를 대표하는 운은 " }, { t: sj.luck, hl: true }], 56, 104, 58, 768, { color: INK });
+      cardText(c, [{ t: BOAST[sj.luck] }], 56, 200, 74, 768, { color: "#d9343a" });
+      var chips = [["일주 " + sj.pillar, "#ffe45c"], ["오행 " + sj.element, "#ffb7ca"], ["행운의 색 " + sj.color, "#bfe3ff"], ["행운의 숫자 " + sj.number, "#c8efb0"]];
+      c.font = "700 40px " + HAND_FONT;
+      var x = 56, y = 238;
+      chips.forEach(function (chip) {
+        var w = c.measureText(chip[0]).width + 44;
+        if (x + w > 824) { x = 56; y += 76; }
+        c.save(); c.shadowColor = "rgba(20,30,60,.35)"; c.shadowBlur = 8; c.shadowOffsetY = 3;
+        c.fillStyle = "#fff"; c.fillRect(x, y, w, 60); c.restore();
+        c.fillStyle = chip[1]; c.fillRect(x + 5, y + 5, w - 10, 50);
+        c.fillStyle = INK; c.fillText(chip[0], x + 22, y + 43);
+        x += w + 18;
+      });
+      cardTape(c, 130, 2, 190, 52, -0.1, "rgba(255,233,140,.88)");
+      cardTape(c, 750, 2, 190, 52, 0.09, "rgba(190,225,255,.88)");
+    });
+
+    c.save(); c.shadowColor = "rgba(10,30,10,.7)"; c.shadowBlur = 10; c.shadowOffsetY = 2;
+    cardText(c, [{ t: CARD_SITE }], 540, 1658, 44, 900, { center: true, color: "#fff", font: HAND_FONT, weight: "700" });
+    c.restore();
+    return cv;
+  }
+
+  var cardBack = document.getElementById("cardBack"), cardPreview = document.getElementById("cardPreview");
+  var cardSave = document.getElementById("cardSave");
+  var cardJob = 0, cardBlob = null;
+
+  function cardMessage(text) {
+    var s = document.createElement("span"); s.textContent = text;
+    cardPreview.innerHTML = ""; cardPreview.appendChild(s);
+  }
+  function openCard() {
+    var job = ++cardJob, who = me;
+    cardBlob = null; cardSave.disabled = true;
+    cardMessage("카드를 만드는 중이에요");
+    cardBack.classList.add("open");
+    loadCardFonts(who.name + "해를 만지면 이 따를지어니.. 2027년 나를 대표하는 운은 " + who.saju.luck + BOAST[who.saju.luck] +
+      "일주오행행운의 색숫자 " + who.saju.pillar + who.saju.element + who.saju.color + who.saju.number + CARD_SITE).then(function () {
+      if (job !== cardJob) return;
+      var cv = renderCard(who);
+      cv.toBlob(function (blob) {
+        if (job !== cardJob) return;
+        if (!blob) { cardMessage("카드를 만들지 못했어요. 다시 시도해 주세요"); return; }
+        /* 앱 안 브라우저에서도 길게 눌러 저장할 수 있도록 미리보기는 data URL을 쓴다 */
+        var im = new Image(); im.alt = who.name + "님의 나의 해 카드, " + who.saju.luck; im.src = cv.toDataURL("image/png");
+        cardPreview.innerHTML = ""; cardPreview.appendChild(im);
+        cardBlob = blob; cardSave.disabled = false;
+      }, "image/png");
+    }).catch(function () { if (job === cardJob) cardMessage("카드를 만들지 못했어요. 다시 시도해 주세요"); });
+  }
+  function closeCard() { cardJob++; cardBack.classList.remove("open"); }
+  cardSave.addEventListener("click", function () {
+    if (!cardBlob) return;
+    var url = URL.createObjectURL(cardBlob), a = document.createElement("a");
+    a.href = url; a.download = "나의해_" + me.name.replace(/[\\/:*?"<>|.\s]/g, "_") + ".png";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    toast("카드 저장을 시작했어요");
+  });
+  document.getElementById("closeCard").addEventListener("click", closeCard);
+  cardBack.addEventListener("click", function (e) { if (e.target === cardBack) closeCard(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeCard(); });
 
   /* 찢어진 종이 가장자리 */
   function tear(el) {
