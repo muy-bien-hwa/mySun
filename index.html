@@ -210,6 +210,8 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
 .linkbox { display: flex; gap: 8px; margin-bottom: 14px; }
 .linkbox input { flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 8px 10px; border: 2px solid var(--pen); background: #fff; color: var(--ink); }
 .linkbox button { font-family: "Black Han Sans", sans-serif; font-size: 18px; padding: 0 16px; border: none; background: var(--red); color: #fff; cursor: pointer; }
+.instagram-open { display: block; text-align: center; text-decoration: none; margin: 0 0 12px; }
+.instagram-open[hidden], .instagram-guide[hidden] { display: none; }
 .share-actions { display: grid; gap: 10px; margin: 16px 0 4px; }
 .share-actions .btn { font-size: 19px; }
 .share-actions .fine { margin: 0 0 5px; }
@@ -378,8 +380,10 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
     <p>링크를 받은 친구는 내 해를 쓰다듬을 수 있어요. 사진은 링크에 담기지 않아 샘플 얼굴로 보여요.</p>
     <div class="linkbox">
       <input type="text" id="shareLink" readonly aria-label="공유 링크">
-      <button type="button" id="copyBtn">복사</button>
+      <button type="button" id="copyBtn">① 링크 복사</button>
     </div>
+    <a class="btn ghost instagram-open" id="instagramOpen" href="https://www.instagram.com/" target="_blank" rel="noopener" hidden>② 인스타그램 열기</a>
+    <p class="fine instagram-guide" id="instagramGuide" hidden>인스타에서 스토리를 만들고 스티커 → 링크에 복사한 주소를 붙여넣으세요.</p>
     <div class="share-actions">
       <button type="button" class="btn" id="storyShare" disabled>인스타 스토리용 이미지 공유</button>
       <button type="button" class="link-btn" id="storySave" disabled>스토리 이미지 저장하기</button>
@@ -806,6 +810,7 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
 
   /* ========== 공유 ========== */
   var sheetBack = document.getElementById("sheetBack"), linkInput = document.getElementById("shareLink");
+  var instagramOpen = document.getElementById("instagramOpen"), instagramGuide = document.getElementById("instagramGuide");
   var storyShare = document.getElementById("storyShare"), storySave = document.getElementById("storySave");
   var kakaoShare = document.getElementById("kakaoShare"), kakaoStatus = document.getElementById("kakaoStatus");
   var shareStatus = document.getElementById("shareStatus");
@@ -833,6 +838,7 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
   }
   function openSheet() {
     linkInput.value = shareUrl(me);
+    instagramOpen.hidden = true; instagramGuide.hidden = true;
     if (me) document.getElementById("sheetTitle").textContent = "내 " + me.saju.luck + " 나눠주기";
     sheetBack.classList.add("open");
     prepareShareCard(me);
@@ -842,8 +848,15 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
   sheetBack.addEventListener("click", function (e) { if (e.target === sheetBack) closeSheet(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheet(); });
   document.getElementById("copyBtn").addEventListener("click", function () {
-    var done = function () { toast("링크를 복사했어요"); };
-    var fail = function () { linkInput.select(); toast("링크를 길게 눌러 복사해 주세요"); };
+    var done = function () {
+      instagramOpen.hidden = false; instagramGuide.hidden = false;
+      toast("링크를 복사했어요");
+    };
+    var fail = function () {
+      linkInput.focus(); linkInput.select();
+      try { if (document.execCommand("copy")) { done(); return; } } catch (e) {}
+      toast("링크를 길게 눌러 복사해 주세요");
+    };
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(linkInput.value).then(done, fail);
       else fail();
