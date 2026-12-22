@@ -1016,12 +1016,15 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
 
   var KAKAO_JS_KEY = "7bf57287421c6486401ab003dac8f8d7";
   function readyKakao() {
-    if (!window.Kakao || !Kakao.Share) {
+    if (!window.Kakao) {
       kakaoStatus.textContent = "카카오톡 연결을 불러오지 못했어요. 링크 복사를 이용해 주세요.";
       return;
     }
     try {
       if (!Kakao.isInitialized()) Kakao.init(KAKAO_JS_KEY);
+      if (!Kakao.Share || typeof Kakao.Share.sendDefault !== "function") {
+        throw new Error("Kakao Share is unavailable");
+      }
       kakaoShare.disabled = false;
       kakaoStatus.textContent = "카카오톡 친구에게 결과 링크를 보낼 수 있어요.";
     } catch (err) {
