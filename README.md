@@ -64,7 +64,3 @@ git clone https://github.com/muy-bien-hwa/mySun.git
 ## 다음 계획
 
 - [ ] **친구에게 내 해 나눠주기**: 링크를 열면 보낸 사람의 해가 떠오르는 공유 기능. 지금은 '친구가 보는 화면 미리보기'만 체험할 수 있습니다.
-
-## 라이선스
-
-[MIT](LICENSE)
