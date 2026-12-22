@@ -211,7 +211,7 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
 .linkbox input { flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 8px 10px; border: 2px solid var(--pen); background: #fff; color: var(--ink); }
 .linkbox button { font-family: "Black Han Sans", sans-serif; font-size: 18px; padding: 0 16px; border: none; background: var(--red); color: #fff; cursor: pointer; }
 .instagram-open { display: block; text-align: center; text-decoration: none; margin: 0 0 12px; }
-.instagram-open[hidden], .instagram-guide[hidden] { display: none; }
+.instagram-open[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 .share-actions { display: grid; gap: 10px; margin: 16px 0 4px; }
 .share-actions .btn { font-size: 19px; }
 .share-actions .fine { margin: 0 0 5px; }
@@ -382,11 +382,11 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
       <input type="text" id="shareLink" readonly aria-label="공유 링크">
       <button type="button" id="copyBtn">링크 복사</button>
     </div>
-    <a class="btn ghost instagram-open" id="instagramOpen" href="https://www.instagram.com/" target="_blank" rel="noopener" hidden>인스타그램 열기</a>
-    <p class="fine instagram-guide" id="instagramGuide" hidden>인스타에서 스토리를 만들고 스티커 → 링크에 복사한 주소를 붙여넣으세요.</p>
+    <a class="btn ghost instagram-open" id="instagramOpen" href="https://www.instagram.com/" target="_blank" rel="noopener" aria-disabled="true">인스타그램 열기</a>
+    <p class="fine" id="instagramStatus" role="status" hidden></p>
     <div class="share-actions">
       <button type="button" class="btn ghost" id="kakaoShare" disabled>카카오톡 공유하기</button>
-      <p class="fine" id="kakaoStatus" role="status"></p>
+      <p class="fine" id="kakaoStatus" role="status" hidden></p>
     </div>
     <button type="button" class="btn ghost" id="previewShare">친구가 보는 화면 미리보기</button>
     <p class="fine">친구가 링크를 열려면 공개된 웹 주소에서 공유해 주세요.</p>
@@ -807,7 +807,7 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
 
   /* ========== 공유 ========== */
   var sheetBack = document.getElementById("sheetBack"), linkInput = document.getElementById("shareLink");
-  var instagramOpen = document.getElementById("instagramOpen"), instagramGuide = document.getElementById("instagramGuide");
+  var instagramOpen = document.getElementById("instagramOpen"), instagramStatus = document.getElementById("instagramStatus");
   var kakaoShare = document.getElementById("kakaoShare"), kakaoStatus = document.getElementById("kakaoStatus");
   function shareUrl(who) {
     var p = new URLSearchParams();
@@ -833,7 +833,8 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
   }
   function openSheet() {
     linkInput.value = shareUrl(me);
-    instagramOpen.hidden = true; instagramGuide.hidden = true;
+    instagramOpen.setAttribute("aria-disabled", "true");
+    instagramStatus.hidden = true;
     if (me) document.getElementById("sheetTitle").textContent = "내 " + me.saju.luck + " 나눠주기";
     sheetBack.classList.add("open");
   }
@@ -843,7 +844,8 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheet(); });
   document.getElementById("copyBtn").addEventListener("click", function () {
     var done = function () {
-      instagramOpen.hidden = false; instagramGuide.hidden = false;
+      instagramOpen.setAttribute("aria-disabled", "false");
+      instagramStatus.hidden = true;
       toast("링크를 복사했어요");
     };
     var fail = function () {
@@ -855,6 +857,12 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(linkInput.value).then(done, fail);
       else fail();
     } catch (e) { fail(); }
+  });
+  instagramOpen.addEventListener("click", function (e) {
+    if (instagramOpen.getAttribute("aria-disabled") !== "true") return;
+    e.preventDefault();
+    instagramStatus.textContent = "링크 복사 후 스토리에 공유해보세요";
+    instagramStatus.hidden = false;
   });
   document.getElementById("previewShare").addEventListener("click", function () {
     closeSheet();
@@ -1015,9 +1023,13 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
   }
 
   var KAKAO_JS_KEY = "7bf57287421c6486401ab003dac8f8d7";
+  function kakaoError(message) {
+    kakaoStatus.textContent = message;
+    kakaoStatus.hidden = false;
+  }
   function readyKakao() {
     if (!window.Kakao) {
-      kakaoStatus.textContent = "카카오톡 연결을 불러오지 못했어요. 링크 복사를 이용해 주세요.";
+      kakaoError("카카오톡 연결을 불러오지 못했어요. 링크 복사를 이용해 주세요.");
       return;
     }
     try {
@@ -1026,22 +1038,23 @@ body:not(.risen) #view-sun .headline, body:not(.risen) #view-sun .hint, body:not
         throw new Error("Kakao Share is unavailable");
       }
       kakaoShare.disabled = false;
-      kakaoStatus.textContent = "카카오톡 친구에게 결과 링크를 보낼 수 있어요.";
+      kakaoStatus.hidden = true;
     } catch (err) {
-      kakaoStatus.textContent = "카카오톡 연결을 준비하지 못했어요. 링크 복사를 이용해 주세요.";
+      kakaoError("카카오톡 연결을 준비하지 못했어요. 링크 복사를 이용해 주세요.");
     }
   }
   readyKakao();
   kakaoShare.addEventListener("click", function () {
     if (kakaoShare.disabled) return;
     try {
+      kakaoStatus.hidden = true;
       Kakao.Share.sendDefault({
         objectType: "text",
         text: me.name + "님의 2027년 " + me.saju.luck + "을 나눠 받아 보세요!",
         link: { mobileWebUrl: linkInput.value, webUrl: linkInput.value }
       });
     } catch (err) {
-      toast("카카오 공유를 열지 못했어요. 등록 도메인을 확인해 주세요");
+      kakaoError("카카오 공유를 열지 못했어요. 등록 도메인을 확인해 주세요.");
     }
   });
 
